@@ -32,12 +32,14 @@ fi
 
 echo "플러그인 이름: $NAME"
 
-# 플레이스홀더 치환: 텍스트 파일만 훑는다.
-files=$(grep -rl 'PLUGIN_NAME' . --exclude-dir=.git 2>/dev/null || true)
+# 플레이스홀더 치환: 텍스트 파일만 훑는다. 이 스크립트까지 바꾸면 다시 실행했을 때
+# 찾을 플레이스홀더가 사라지므로 뺀다.
+files=$(grep -rlI 'PLUGIN_NAME' . --exclude-dir=.git 2>/dev/null | grep -vxF './scripts/init.sh' || true)
 if [ -n "$files" ]; then
   printf '%s\n' "$files" | while IFS= read -r f; do
     # BSD sed와 GNU sed의 -i 인자 규칙이 달라 임시 파일로 우회한다.
-    sed "s/PLUGIN_NAME/$NAME/g" "$f" > "$f.tmp" && mv "$f.tmp" "$f"
+    # mv로 바꾸면 실행 권한이 사라지므로 내용만 덮어쓴다.
+    sed "s/PLUGIN_NAME/$NAME/g" "$f" > "$f.tmp" && cat "$f.tmp" > "$f" && rm -f "$f.tmp"
     echo "  치환: $f"
   done
 fi
@@ -59,8 +61,10 @@ if grep -q '^<!-- TEMPLATE-DOCS-START -->' README.md 2>/dev/null; then
   echo "  README의 템플릿 안내 블록 제거"
 fi
 
+# 입력이 없으면(EOF) read가 실패한다. 기본값 N으로 보고 끝까지 진행한다.
+ans=""
 printf '\n예시 컴포넌트(commands/example.md, skills/example-skill)를 지울까? [y/N] '
-read -r ans
+read -r ans || true
 case "$ans" in
   [yY]*)
     rm -rf commands/example.md skills/example-skill
@@ -70,8 +74,9 @@ case "$ans" in
   *) echo "  예시 유지" ;;
 esac
 
+ans=""
 printf '이 초기화 스크립트를 지울까? [y/N] '
-read -r ans
+read -r ans || true
 case "$ans" in
   [yY]*)
     rm -f scripts/init.sh
